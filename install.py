@@ -108,6 +108,13 @@ def remove(path):
         shutil.rmtree(path)
 
 
+def extension_version(folder):
+    try:
+        return int(json.loads((folder / 'metadata.json').read_text())['version'])
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0  # missing, unreadable or unversioned: let the bundled copy replace it
+
+
 def write_manifest(folder, data):
     (folder / 'manifest.json').write_text(json.dumps(data, indent=2) + '\n')
 
@@ -144,12 +151,19 @@ def install(args):
     labels = {label for name in args.only for label in COMPONENTS[name]}
     targets = {label: target for label, target in TARGETS.items() if label in labels}
     extensions = [x for x in EXTENSIONS if f'extensions/{x}' in labels]
+    # GNOME updates Blur My Shell from extensions.gnome.org, so the installed copy can be newer than the bundle.
+    blur = f'extensions/{BLUR}'
+    keep_blur = blur in targets and extension_version(TARGETS[blur]) > extension_version(ROOT / blur)
+    if keep_blur:
+        del targets[blur]
     topbar = 'topbar' in args.only
     # The old top bar (theme + adaptive panel) is only replaced when the new top bar is installed.
     legacy = LEGACY if topbar else {}
     print('Installing:', ', '.join(args.only), '(copy only)' if args.no_activate else f'(activate, top bar mode {args.mode})' if topbar else '(activate)')
     for label, target in targets.items():
         print(f'  {label} -> {target}')
+    if keep_blur:
+        print(f'  keep newer Blur My Shell (version {extension_version(TARGETS[blur])}) in {TARGETS[blur]}')
     for target in legacy.values():
         if exists(target):
             print(f'  retire {target} (moved into the backup)')
@@ -208,7 +222,8 @@ def install(args):
                 shutil.move(str(target), str(saved))
                 write_manifest(backup, manifest)
         for extension in extensions:
-            run(['glib-compile-schemas', DATA / 'gnome-shell/extensions' / extension / 'schemas'])
+            if f'extensions/{extension}' in targets:
+                run(['glib-compile-schemas', DATA / 'gnome-shell/extensions' / extension / 'schemas'])
         if not args.no_activate:
             # Only the top bar changes desktop settings; the other pieces just get enabled.
             plan = setting_plan(args.mode) if topbar else []

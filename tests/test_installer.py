@@ -114,6 +114,31 @@ class InstallerTest(unittest.TestCase):
             for absent in ['charcoal-topbar@local', 'charcoal-launchers@local', 'charcoal-appearance@local']:
                 self.assertFalse((extensions / absent).exists(), absent)
 
+    def test_newer_blur_my_shell_is_kept_and_older_is_replaced(self):
+        bundled = json.loads((ROOT / 'extensions/blur-my-shell@aunetx/metadata.json').read_text())['version']
+        for metadata, kept in [(json.dumps({'version': bundled + 1}), True),
+                               (json.dumps({'version': bundled - 1}), False), ('not json', False)]:
+            with self.subTest(metadata=metadata), \
+                    tempfile.TemporaryDirectory(prefix='gnome-theme-install-test-') as directory:
+                home = Path(directory)
+                env = dict(os.environ, HOME=str(home), XDG_DATA_HOME=str(home / '.local/share'),
+                           XDG_CONFIG_HOME=str(home / '.config'), XDG_STATE_HOME=str(home / '.local/state'))
+                extensions = home / '.local/share/gnome-shell/extensions'
+                blur = extensions / 'blur-my-shell@aunetx'
+                blur.mkdir(parents=True)
+                (blur / 'metadata.json').write_text(metadata)
+                result = subprocess.run([str(ROOT / 'install.sh'), '--no-activate', '--only', 'launchers'],
+                                        env=env, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertTrue((extensions / 'charcoal-launchers@local/schemas/gschemas.compiled').is_file())
+                self.assertEqual((blur / 'metadata.json').read_text() == metadata, kept)
+                self.assertEqual((blur / 'extension.js').exists(), not kept)
+                self.assertEqual('keep newer Blur My Shell' in result.stdout, kept)
+                backup = next((home / '.local/state/gnome-themes/backups').iterdir())
+                subprocess.run([str(ROOT / 'install.sh'), '--restore', str(backup)], env=env, check=True,
+                               capture_output=True)
+                self.assertEqual((blur / 'metadata.json').read_text(), metadata)
+
     def test_only_themes_installs_and_restores_engine_without_other_pieces(self):
         with tempfile.TemporaryDirectory(prefix='gnome-theme-install-test-') as directory:
             home = Path(directory)

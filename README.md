@@ -427,9 +427,9 @@ screen; minimizing everything brings them back.
 | `extensions/` | `$XDG_DATA_HOME/gnome-shell/extensions/` |
 
 `XDG_DATA_HOME` normally means `~/.local/share`. All Charcoal extensions and
-`blur-my-shell@aunetx` are bundled for offline file installation. Blur My Shell is
-the included version used by this setup, with popup blur support; its metadata and
-license are included.
+`blur-my-shell@aunetx` are bundled for offline file installation. The installer
+keeps an installed Blur My Shell that is newer than the bundled version; otherwise
+it installs the bundled one. Its metadata and license are included.
 
 The top bar needs no Shell theme or User Themes extension. Selecting `topbar` moves
 an older bundle's `adaptive-smoke-panel@local` and `~/.themes/Waybar-GNOME*` into the
