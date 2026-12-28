@@ -173,6 +173,8 @@ export class MinimalSearch extends SearchLauncher {
         const {x, width, scale} = this._frame();
         // While the bar grows, the animation owns x and width.
         if (!this.panel.get_transition('width')) this.panel.set({x, width});
+        // While hidden, the box keeps its cached height of 0 when rows are added; force a fresh measurement.
+        if (!this.scroll.visible) this.resultBox.queue_relayout();
         const m = this.monitor;
         // The card starts 64 * scale down; Classic's pixel cap leaves room for that and the bar.
         const target = this.entry.get_text().trim() ? Math.min(this.resultBox.get_preferred_height(width)[1],

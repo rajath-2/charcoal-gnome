@@ -61,6 +61,8 @@ export default class SearchTest extends Extension {
         const empty = labels(search.resultBox);
         check(search.rows.length === 0 && empty.length === 1 && empty[0].text === 'No results',
             `expected one No results row: ${empty.map(l => l.text)} rows=${search.rows.length}`);
+        // Nothing matched instantly (as when typing digits first), so the card must open for the late results.
+        check(search.scroll.visible && search.scroll.height > 0, `late results left the card hidden: ${search.scroll.height}`);
 
         search.entry.set_text('settings');
         check(await waitFor(() => search.rows.length > 0 && !search.stale, 5000), 'no rows for "settings"');
